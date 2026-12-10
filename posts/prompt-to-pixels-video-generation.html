@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>从一句话到一段视频：图像/视频生成模型与&quot;大模型写提示词&quot;范式 · Steve Chan — xlisp</title>
+<title>从一句话到一段视频：图像/视频生成模型、&quot;大模型写提示词&quot;，到语言即世界 · Steve Chan — xlisp</title>
 <meta name="description" content="flowchart LR">
 <meta name="author" content="Steve Chan">
 <link rel="icon" type="image/jpeg" href="../icon.jpeg">
 <link rel="apple-touch-icon" href="../icon.jpeg">
 <meta property="og:type" content="article">
-<meta property="og:title" content="从一句话到一段视频：图像/视频生成模型与&quot;大模型写提示词&quot;范式">
+<meta property="og:title" content="从一句话到一段视频：图像/视频生成模型、&quot;大模型写提示词&quot;，到语言即世界">
 <meta property="og:description" content="flowchart LR">
 <meta property="og:image" content="../icon.jpeg">
 <meta property="og:site_name" content="Steve Chan — xlisp">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="从一句话到一段视频：图像/视频生成模型与&quot;大模型写提示词&quot;范式">
+<meta name="twitter:title" content="从一句话到一段视频：图像/视频生成模型、&quot;大模型写提示词&quot;，到语言即世界">
 <meta name="twitter:description" content="flowchart LR">
 <meta name="twitter:image" content="../icon.jpeg">
 <link rel="stylesheet" href="../style.css?v=light1">
@@ -51,17 +51,20 @@ window.MathJax = {
 
   <article>
     <header class="post-header">
-      <h1>从一句话到一段视频：图像/视频生成模型与&quot;大模型写提示词&quot;范式</h1>
+      <h1>从一句话到一段视频：图像/视频生成模型、&quot;大模型写提示词&quot;，到语言即世界</h1>
       <p class="meta">2026-12-10 · Steve Chan</p>
     </header>
 
     <div class="content">
 <blockquote>
 <p>一句"一只柴犬在东京雨夜的霓虹街头奔跑"，几十秒后变成一段 5 秒、带镜头运动、甚至带雨声的视频。
-这背后其实是三类模型在接力：<strong>大语言模型（LLM）负责"想"</strong>，<strong>图像模型负责"画"</strong>，<strong>视频模型负责"动"</strong>。
-本文梳理这三者背后的技术原理，以及它们是怎么一步步演进到今天的。</p>
+过去几年，这背后是三类模型在接力：<strong>大语言模型（LLM）负责"想"</strong>，<strong>图像模型负责"画"</strong>，<strong>视频模型负责"动"</strong>。
+但到了 2026 年底，一个只会"写字"的语言模型开始直接用代码画出照片、拍出视频——专用模型的故事可能要改写了。
+本文梳理这条技术路线的原理和演进，以及这次转折意味着什么。</p>
 <p>[!NOTE]
-文中的模型和时间线以笔者掌握的公开资料为准（大致截至 2025 年下半年）。这个领域几个月就换一代，具体型号会过时，但底层思路变化慢得多。</p>
+第 1–3 节的模型和时间线大致截至 2025 年下半年；第 4 节补充了 2026 年底的最新转折——<strong>Fable 5.2：不做视频模型，用代码"写"出照片和视频</strong>。这个领域几个月就换一代，具体型号会过时，但底层思路变化慢得多。</p>
+<p>[!IMPORTANT]
+先把结论放在这里：<strong>专门的图像/视频模型很可能只是过渡形态。当代码模型足够强，它就能借助渲染器、物理引擎和自己的视觉理解去"构造"世界，而不是"模仿"世界的像素。</strong> 语言即世界。</p>
 </blockquote>
 <hr />
 <h2 id="0-先看全景一条典型的-ai-视频生产线">0. 先看全景：一条典型的 AI 视频生产线</h2>
@@ -521,7 +524,220 @@ x_t = (1-t)\,x_0 + t\,\epsilon,\qquad \text{目标：} v_\theta(x_t,t,c)\approx 
 </table>
 <p>方向很清楚：<strong>"理解"和"生成"之间的接口越来越薄</strong>。外挂的提示词改写，迟早会内化为统一模型的"思考过程"——就像推理模型先想再答一样，未来的生成模型可能会先"在脑子里写一遍分镜"再动笔。</p>
 <hr />
-<h2 id="4-仍未解决的难题">4. 仍未解决的难题</h2>
+<h2 id="4-新的转折fable-52不画像素写出世界">4. 新的转折：Fable 5.2——不画像素，写出世界</h2>
+<p>前面三节讲的是一条"专用模型"路线：图像模型、视频模型各自堆数据、堆算力，LLM 只在旁边当"提示词秘书"或"导演"。</p>
+<p>2026 年 11 月发布的 <strong>Fable 5.2</strong> 把这张图掀翻了。它是一个<strong>大语言模型</strong>：输入文字和图片，输出文字和代码，自身<strong>没有任何像素生成头</strong>。但社区用它做出了下面这些东西：</p>
+<table>
+<thead>
+<tr>
+<th>作者</th>
+<th>作品</th>
+<th>怎么做的</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>jkeatn</td>
+<td>一幅与照片几乎无法区分的"画"</td>
+<td>提示词：<em>创作一幅尽可能与照片无异的画作</em>。模型自己写了一个绘画引擎，约 <strong>70 万个模拟笔触</strong> 一笔笔画出来</td>
+</tr>
+<tr>
+<td>BubbleBrain</td>
+<td>午后光影交错的静谧画面</td>
+<td>提示词：<em>用你知道的任何代码技术，画一幅光影交错的画，凸显午后宁静的光影氛围画面。尽善尽美，追求极致</em></td>
+</tr>
+<tr>
+<td>techfren</td>
+<td>鹈鹕骑自行车的写实视频（见下图）</td>
+<td>代码建模、绑定、动画、渲染，全流程由模型完成</td>
+</tr>
+<tr>
+<td>felixrieseberg</td>
+<td>一个房间，房间里有电脑，电脑里有软件在运行，再剪成短片</td>
+<td>代码搭场景 + 代码写"屏幕里的软件" + 代码剪辑</td>
+</tr>
+<tr>
+<td>alexmichael</td>
+<td>侏罗纪世界</td>
+<td>代码驱动 Blender 建模、布光、渲染</td>
+</tr>
+<tr>
+<td>lemomo_ai</td>
+<td>审美出众的作品</td>
+<td>同样是代码生成</td>
+</tr>
+<tr>
+<td>anabology</td>
+<td>能歌善舞：音乐与舞蹈动画</td>
+<td>代码合成音频 + 骨骼动画</td>
+</tr>
+<tr>
+<td>felixrieseberg</td>
+<td>精美的游戏</td>
+<td>直接写游戏</td>
+</tr>
+<tr>
+<td>—</td>
+<td>控制机器人</td>
+<td>能力泛化到具身控制</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Fable 5.2 用代码生成的鹈鹕骑自行车（作者 techfren）" src="images/fable52_pelican_bicycle.jpg" /></p>
+<p>第一眼看，这张图平平无奇：海边步道、长椅、栏杆、一只骑车的鹈鹕。<strong>但它不是扩散模型"猜"出来的像素，而是语言模型写的程序"算"出来的画面。</strong> 鹈鹕的脚踩在脚踏上，地上的影子和它的姿态严格对应——那是光线追踪算出来的，不是模型"觉得这里应该有个影子"。</p>
+<h3 id="41-鹈鹕骑自行车一道题的进化史">4.1 "鹈鹕骑自行车"：一道题的进化史</h3>
+<p>这只鹈鹕本身就是个梗。早在 2024 年，开发者 Simon Willison 就开始用一道刁钻的题考各家大模型：</p>
+<blockquote>
+<p><strong>Generate an SVG of a pelican riding a bicycle.</strong>（用 SVG 画一只骑自行车的鹈鹕。）</p>
+</blockquote>
+<p>难点在于：训练数据里几乎没有现成答案；鹈鹕的身体结构和自行车的几何结构都得"懂"；腿要够得着脚踏，屁股要坐在车座上。<strong>它考的不是画技，而是对空间结构的理解。</strong></p>
+<ul>
+<li>2024 年：多数模型画出几个圆圈加一坨不明物体，车架经常是断的；</li>
+<li>2025 年：结构基本正确，开始出现可爱的扁平插画；</li>
+<li><strong>2026 年底：Fable 5.2 直接交出一段写实的 3D 动画视频。</strong></li>
+</ul>
+<p>从 SVG 线稿到照片级视频，模型"画画"的方式从来没变过——<strong>一直是写代码</strong>。变的只是它对世界的理解深度，以及它能调用的工具。</p>
+<h3 id="42-技术原理代码即画笔渲染器即相机">4.2 技术原理：代码即画笔，渲染器即相机</h3>
+<p>Fable 5.2 不输出像素，它输出<strong>程序</strong>，像素由确定性的软件算出来：</p>
+<div class="highlight"><pre><span></span><code>flowchart LR
+    P[&quot;用户一句话&quot;] --&gt; M[&quot;Fable 5.2 推理与规划&quot;]
+    M --&gt; C[&quot;写代码：bpy / Three.js / Shader / 自研绘画引擎&quot;]
+    C --&gt; R[&quot;执行：建模、材质、布光、物理模拟、渲染&quot;]
+    R --&gt; S[&quot;渲染结果：截图 / 抽帧&quot;]
+    S --&gt; V[&quot;模型自己看图：视觉理解&quot;]
+    V --&gt;|&quot;不满意：光太硬？腿穿模？&quot;| M
+    V --&gt;|&quot;满意&quot;| O[&quot;成片 / 成图&quot;]
+</code></pre></div>
+
+<p>关键是这个 <strong>"写 → 跑 → 看 → 改"的闭环</strong>，它和写软件、修 bug 用的是同一套能力：</p>
+<ol>
+<li><strong>写</strong>：用 Blender 的 Python API 搭场景、写材质节点、设灯光和相机轨迹；或者干脆从零写一个模拟颜料、笔刷压力、画布纹理的"绘画引擎"；</li>
+<li><strong>跑</strong>：渲染器（如 Blender Cycles）做路径追踪，物理引擎处理刚体、布料、流体、毛发；</li>
+<li><strong>看</strong>：用模型自身的多模态理解检查渲染结果；</li>
+<li><strong>改</strong>：发现问题就改代码，几十轮、上百轮迭代，直到"尽善尽美"。</li>
+</ol>
+<p>70 万笔的那幅画就是这么来的：模型不是"想象"出一张照片，而是<strong>像一个极度耐心的画家，落一笔，退后看，再补一笔</strong>。</p>
+<h3 id="43-两条路线的本质区别">4.3 两条路线的本质区别</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>专用视频/图像模型（扩散）</th>
+<th>代码模型 + 工具（Fable 5.2 路线）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输出</td>
+<td>像素</td>
+<td>程序 → 像素</td>
+</tr>
+<tr>
+<td>物理</td>
+<td>从海量视频里学"像物理"的统计规律</td>
+<td>调用物理引擎和光学公式，"<strong>算</strong>物理"</td>
+</tr>
+<tr>
+<td>一致性</td>
+<td>靠参考图、LoRA 勉强维持，跨镜头容易换脸</td>
+<td>同一个 3D 资产，换多少镜头都是同一个角色——<strong>天然一致</strong></td>
+</tr>
+<tr>
+<td>时长</td>
+<td>单次几秒到十几秒，越长越贵（注意力平方复杂度）</td>
+<td>场景搭好，渲染多长都行，代价线性</td>
+</tr>
+<tr>
+<td>分辨率</td>
+<td>训练时基本定死</td>
+<td>矢量/3D 场景，想渲 8K 就渲 8K</td>
+</tr>
+<tr>
+<td>控制精度</td>
+<td>"第 3 秒向左转头"不一定执行得准</td>
+<td>关键帧写在第几帧就是第几帧</td>
+</tr>
+<tr>
+<td>可编辑</td>
+<td>改一处往往要整段重新抽卡</td>
+<td>改一行代码，重新渲染</td>
+</tr>
+<tr>
+<td>可解释</td>
+<td>黑盒</td>
+<td>每个画面都有源代码</td>
+</tr>
+<tr>
+<td>泛化</td>
+<td>只会出图/出视频</td>
+<td>同一个模型还能写游戏、做音乐、控制机器人</td>
+</tr>
+</tbody>
+</table>
+<p>第 5 节列出的那些视频模型难题——长视频、角色一致性、物理因果、精确控制——<strong>在代码路线下，大多要么不存在，要么变成了普通的工程问题</strong>。</p>
+<h3 id="44-为什么说语言即世界">4.4 为什么说"语言即世界"</h3>
+<p>视频模型学的是：<strong>这一帧像素之后，下一帧像素大概长什么样</strong>。这是对世界"表象"的统计拟合。</p>
+<p>代码模型掌握的是：<strong>世界由什么构成，遵循什么规则</strong>。一段 Blender 脚本本身就是一个<strong>显式的世界模型</strong>（示意）：</p>
+<div class="highlight"><pre><span></span><code><span class="n">pelican</span> <span class="o">=</span> <span class="n">load_asset</span><span class="p">(</span><span class="s2">&quot;pelican&quot;</span><span class="p">,</span> <span class="n">rig</span><span class="o">=</span><span class="s2">&quot;bird_biped&quot;</span><span class="p">)</span>
+<span class="n">bike</span>    <span class="o">=</span> <span class="n">build_bicycle</span><span class="p">(</span><span class="n">frame</span><span class="o">=</span><span class="s2">&quot;bmx&quot;</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">&quot;teal&quot;</span><span class="p">)</span>
+<span class="n">scene</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pelican</span><span class="p">,</span> <span class="n">bike</span><span class="p">,</span> <span class="n">bench</span><span class="p">,</span> <span class="n">railing</span><span class="p">,</span> <span class="n">sea</span><span class="p">)</span>
+
+<span class="n">pelican</span><span class="o">.</span><span class="n">ik_target</span><span class="p">(</span><span class="s2">&quot;foot.L&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">bike</span><span class="o">.</span><span class="n">pedal_left</span><span class="p">)</span>    <span class="c1"># 脚真的连在脚踏上</span>
+<span class="n">pelican</span><span class="o">.</span><span class="n">ik_target</span><span class="p">(</span><span class="s2">&quot;foot.R&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">bike</span><span class="o">.</span><span class="n">pedal_right</span><span class="p">)</span>
+<span class="n">bike</span><span class="o">.</span><span class="n">animate</span><span class="p">(</span><span class="n">path</span><span class="o">=</span><span class="n">boardwalk</span><span class="p">,</span> <span class="n">speed</span><span class="o">=</span><span class="mf">3.0</span><span class="p">)</span>                 <span class="c1"># 车往前走，曲柄转，腿跟着转</span>
+
+<span class="n">scene</span><span class="o">.</span><span class="n">sun</span><span class="p">(</span><span class="n">elevation</span><span class="o">=</span><span class="mi">25</span><span class="p">,</span> <span class="n">azimuth</span><span class="o">=</span><span class="mi">240</span><span class="p">)</span>                    <span class="c1"># 午后斜阳 → 影子自动正确</span>
+<span class="n">scene</span><span class="o">.</span><span class="n">camera</span><span class="o">.</span><span class="n">track</span><span class="p">(</span><span class="n">pelican</span><span class="p">,</span> <span class="n">lens</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span> <span class="n">dof</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">render</span><span class="p">(</span><span class="n">engine</span><span class="o">=</span><span class="s2">&quot;CYCLES&quot;</span><span class="p">,</span> <span class="n">frames</span><span class="o">=</span><span class="mi">240</span><span class="p">)</span>
+</code></pre></div>
+
+<p>这几行里有<strong>物体、结构、约束、因果和光学</strong>——正是人类用语言、数学和程序沉淀了几千年的"世界的压缩表示"。LLM 从海量文本和代码里学到的恰恰就是这种表示：几何、力学方程、光照模型、动画原理、电影语言。</p>
+<p>所以，<strong>代码能力足够强之后，多模态地理解物理世界是自然的结果</strong>：</p>
+<ul>
+<li>它不需要看一百万段"骑自行车"的视频，因为它知道自行车的结构、曲柄的运动学、重力和摩擦；</li>
+<li>它不需要专门训练"光影模型"，因为它会写路径追踪；</li>
+<li>它不需要专门的机器人模型，因为控制机器人本质上也是"感知 → 写动作程序 → 执行 → 观察 → 修正"。</li>
+</ul>
+<p><strong>语言不只是对世界的描述；语言（尤其是代码）是可执行的世界。</strong></p>
+<h3 id="45-萨顿的苦涩的教训再次应验">4.5 萨顿的《苦涩的教训》再次应验</h3>
+<p>2019 年，强化学习先驱 Rich Sutton 写下那篇著名短文《The Bitter Lesson》：</p>
+<blockquote>
+<p>70 年的 AI 研究表明，<strong>能利用算力的通用方法，最终总会大幅胜过依赖人类领域知识的专门方法。</strong></p>
+</blockquote>
+<p>象棋、围棋、语音识别、计算机视觉，一次次都是如此：精心设计的专用结构，最终被"更通用的方法 + 更多算力"碾压。</p>
+<p>今天的图景如出一辙：</p>
+<div class="highlight"><pre><span></span><code>flowchart TD
+    A[&quot;专用图像模型&quot;] --&gt; G[&quot;通用大模型&quot;]
+    B[&quot;专用视频模型&quot;] --&gt; G
+    C[&quot;专用机器人模型&quot;] --&gt; G
+    D[&quot;专用音乐模型&quot;] --&gt; G
+    E[&quot;专用游戏 / 3D 模型&quot;] --&gt; G
+    G --&gt; W[&quot;语言即世界：理解 + 推理 + 代码 + 工具&quot;]
+</code></pre></div>
+
+<p><strong>那些机器人模型、图像模型、视频模型，终究会汇聚于此。</strong> 为"视频"这一个模态单独训练巨大的像素生成器，本质上是在为一个狭窄任务做专用结构——这正是《苦涩的教训》反复警告的方向。</p>
+<h3 id="46-anthropic-的态度我们不做图片视频模型">4.6 Anthropic 的态度：我们不做图片视频模型</h3>
+<p>和这股浪潮呼应，Anthropic CEO Dario Amodei 公开"泼冷水"，大意是：<strong>我们不做图片和视频生成模型，那些多是流水线式的低质内容。</strong></p>
+<p>这句话常被解读成"保守"或"掉队"，但放在 Fable 5.2 的语境里看，逻辑很一致：</p>
+<ol>
+<li><strong>算力只投通用智能</strong>：推理、代码、Agent、工具使用；</li>
+<li><strong>视觉产出是通用智能的下游</strong>：模型足够聪明，自然能驱动 Blender、渲染器、剪辑软件做出画面；</li>
+<li><strong>追求可控、可解释、可编辑的创作，而不是像素级仿真</strong>：这才是专业创作者真正需要的。</li>
+</ol>
+<p>换句话说：<strong>单独做视频模型，很可能是一条走歪了的路；把模型做聪明，视频只是它顺手的事。</strong></p>
+<h3 id="47-冷静一下代码路线的代价">4.7 冷静一下：代码路线的代价</h3>
+<p>公平起见，这条路目前也有局限：</p>
+<ul>
+<li><strong>慢且贵</strong>：上百轮"写-跑-看-改"加路径追踪渲染，一张图可能要几十分钟，一段视频要数小时，远慢于扩散模型的几十秒；</li>
+<li><strong>复杂的有机物体仍难</strong>：人脸微表情、毛发、拥挤人群、杂乱的自然场景，用程序从零构造比几何体和机械结构难得多；</li>
+<li><strong>混合工作流正在出现</strong>：已经有人用 Fable 5.2 在 Blender 里搭好场景布局和相机轨迹，再交给视频模型做最后的质感渲染——LLM 负责<strong>结构与因果</strong>，扩散模型负责<strong>表面与质感</strong>。</li>
+</ul>
+<p>但方向已经很清楚：<strong>"大脑"是语言模型，专用生成模型正在退化成它手里的一支画笔——甚至连这支画笔都未必需要。</strong></p>
+<hr />
+<h2 id="5-仍未解决的难题">5. 仍未解决的难题</h2>
+<blockquote>
+<p>下面这些主要是<strong>专用视频模型</strong>的难题。如第 4 节所述，其中不少在代码路线下有了全新的解法。</p>
+</blockquote>
 <ol>
 <li><strong>长视频与叙事一致性</strong>：单段时长仍以秒计，跨镜头的人物、服装、场景一致性主要靠工程手段（参考图、首尾帧衔接）勉强维持；</li>
 <li><strong>物理与因果</strong>：碰撞、流体、手部交互、物体计数仍常出错；"像物理"不等于"懂物理"；</li>
@@ -531,7 +747,7 @@ x_t = (1-t)\,x_0 + t\,\epsilon,\qquad \text{目标：} v_\theta(x_t,t,c)\approx 
 <li><strong>安全与版权</strong>：深度伪造、肖像权、训练数据版权；业界在推 <strong>SynthID 等隐形水印</strong> 和 <strong>C2PA 内容溯源</strong> 标准。</li>
 </ol>
 <hr />
-<h2 id="5-一张时间线总结">5. 一张时间线总结</h2>
+<h2 id="6-一张时间线总结">6. 一张时间线总结</h2>
 <div class="highlight"><pre><span></span><code>flowchart TD
     A[&quot;2013–2014 VAE / GAN&quot;] --&gt; B[&quot;2017–2021 VQ-VAE / DALL·E 1 自回归&quot;]
     B --&gt; C[&quot;2021 CLIP 图文对齐&quot;]
@@ -546,18 +762,23 @@ x_t = (1-t)\,x_0 + t\,\epsilon,\qquad \text{目标：} v_\theta(x_t,t,c)\approx 
     E --&gt; K[&quot;2025 GPT-4o / Nano Banana：原生多模态出图&quot;]
     J --&gt; L[&quot;统一多模态模型 + 世界模型&quot;]
     K --&gt; L
+    S[&quot;2024 鹈鹕骑车 SVG 测试：LLM 用代码画画&quot;] --&gt; M[&quot;2026.11 Fable 5.2：代码 + 渲染器 = 照片级图像与视频&quot;]
+    L --&gt; M
+    M --&gt; N[&quot;语言即世界&quot;]
 </code></pre></div>
 
-<h3 id="三条主线">三条主线</h3>
+<h3 id="四条主线">四条主线</h3>
 <ol>
 <li><strong>生成范式</strong>：GAN（对抗）→ 自回归（逐 token）→ 扩散（去噪）→ Flow Matching（直线流），以及自回归在多模态大模型中的回归；</li>
 <li><strong>网络架构</strong>：CNN / U-Net → Transformer（DiT），让视觉生成也吃上了 Scaling Law 的红利；</li>
-<li><strong>条件来源</strong>：类别标签 → CLIP 短文本 → T5 长文本 → <strong>LLM 扩写 + LLM 编码 + LLM 当导演</strong>。</li>
+<li><strong>条件来源</strong>：类别标签 → CLIP 短文本 → T5 长文本 → <strong>LLM 扩写 + LLM 编码 + LLM 当导演</strong>；</li>
+<li><strong>生成载体</strong>：像素 → <strong>程序</strong>。LLM 从"给画图模型写提示词"，走到"自己写代码、调渲染器、看结果、再修改"，专用生成模型从主角退为可选的工具。</li>
 </ol>
 <p>一句话概括：</p>
 <blockquote>
-<p><strong>图像和视频生成的进化史，一半是"画得更好"的历史，另一半是"更好地听懂人话"的历史。</strong>
-而后一半，越来越多地是由大语言模型完成的。</p>
+<p><strong>图像和视频生成的进化史，一半是"画得更好"的历史，另一半是"更好地理解世界"的历史。</strong>
+前一半属于专用生成模型，后一半属于语言模型。而 Fable 5.2 告诉我们，后一半终将吞掉前一半。</p>
+<p><strong>语言即世界。</strong></p>
 </blockquote>
     </div>
   </article>
@@ -607,7 +828,7 @@ x_t = (1-t)\,x_0 + t\,\epsilon,\qquad \text{目标：} v_\theta(x_t,t,c)\approx 
 
 <script>
 (function () {
-  const POST_TITLE = "\u4ece\u4e00\u53e5\u8bdd\u5230\u4e00\u6bb5\u89c6\u9891\uff1a\u56fe\u50cf/\u89c6\u9891\u751f\u6210\u6a21\u578b\u4e0e\"\u5927\u6a21\u578b\u5199\u63d0\u793a\u8bcd\"\u8303\u5f0f";
+  const POST_TITLE = "\u4ece\u4e00\u53e5\u8bdd\u5230\u4e00\u6bb5\u89c6\u9891\uff1a\u56fe\u50cf/\u89c6\u9891\u751f\u6210\u6a21\u578b\u3001\"\u5927\u6a21\u578b\u5199\u63d0\u793a\u8bcd\"\uff0c\u5230\u8bed\u8a00\u5373\u4e16\u754c";
   const contentEl = document.querySelector('article .content');
 
   const fab = document.getElementById('ai-fab');
