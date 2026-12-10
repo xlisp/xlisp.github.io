@@ -66,7 +66,7 @@
 <body>
 <header>
   <h1>Markdown → 公众号</h1>
-  <span class="hint">代码转图片内嵌 · 全行内样式 · 复制粘贴即可</span>
+  <span class="hint">代码 / 公式 / Mermaid 图表转图片内嵌 · 全行内样式 · 复制粘贴即可</span>
   <div class="toolbar">
     <label class="hint"><input type="checkbox" id="phone"> 模拟手机宽度</label>
     <select id="theme" title="代码配色">
@@ -116,7 +116,7 @@
 <div id="modal">
   <div class="modal-box">
     <div class="head">
-      <h2>代码图片</h2>
+      <h2>代码 / 图表图片</h2>
       <span class="tip">右键/长按保存，或点「下载」。再到公众号文章里用「图片」按钮上传到对应占位处。</span>
       <button class="x" onclick="document.getElementById('modal').classList.remove('open')">关闭</button>
     </div>
@@ -127,6 +127,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@highlightjs/cdn-assets@11/highlight.min.js"></script>
+<!-- Mermaid：```mermaid 代码块 → SVG → PNG 内嵌（微信不支持 SVG/脚本） -->
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const src = $('#src'), preview = $('#preview'), source = $('#source');
@@ -154,12 +156,17 @@ const INLINE = {
 
 marked.setOptions({ breaks: true, gfm: true });
 
+let renderSeq = 0;   // 输入很快时，丢弃过期的异步渲染结果
+
 async function render() {
+  const seq = ++renderSeq;
   // 关键顺序：先把公式从「原始 Markdown」里抠出来换成占位符，再交给 marked。
   // 否则 Markdown 会先破坏 TeX（\{ → {、\_ → _、\\ 被吃掉、_i_ 变成 <em>），
   // 而且 breaks:true 产生的 <br> 会把 $$…$$ 拆到不同文本节点里，跨行公式永远匹配不到。
   const { text, store } = extractMath(src.value || '');
   source.innerHTML = marked.parse(text);
+  // mermaid 代码块先摘出来换成占位，避免被当普通代码高亮/画成代码图
+  const charts = pickMermaid(source);
   // 新版 marked 已移除 highlight 选项，这里手动高亮：
   // highlightElement 会给 <code> 加上 .hljs 类（带浅色文字）并生成带色 token
   source.querySelectorAll('pre code').forEach(el => {
@@ -168,7 +175,123 @@ async function render() {
   inlineStyles(source);
   restoreMath(source, store);       // 占位符 → MathJax SVG
   await mathSvgToImg(source);       // SVG → PNG 内嵌图（微信可收）
+  if (seq !== renderSeq) return;
+  await renderMermaid(charts, seq); // mermaid → PNG 内嵌图
+  if (seq !== renderSeq) return;
   buildPreview();
+}
+
+// —— Mermaid ——
+// 关掉 htmlLabels：否则标签是 <foreignObject>，画到 canvas 会污染画布导致无法导出 PNG
+if (window.mermaid) {
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'default',
+    securityLevel: 'strict',
+    htmlLabels: false,
+    flowchart: { htmlLabels: false },
+    fontFamily: '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
+  });
+}
+
+const mermaidCache = new Map();   // 源码 → PNG，打字时不必每次重画所有图
+let mermaidId = 0;
+
+// 把 <pre><code class="language-mermaid"> 换成占位 div，返回待渲染列表
+function pickMermaid(root) {
+  if (!window.mermaid) return [];   // CDN 没加载上：保留成普通代码块
+  return [...root.querySelectorAll('pre > code.language-mermaid')].map(code => {
+    const ph = document.createElement('div');
+    ph.dataset.mermaidPh = '1';
+    code.parentNode.replaceWith(ph);
+    return { ph, code: code.textContent.trim() };
+  });
+}
+
+async function renderMermaid(charts, seq) {
+  for (const c of charts) {
+    if (seq !== renderSeq) return;
+    let node;
+    try {
+      let png = mermaidCache.get(c.code);
+      if (!png) {
+        png = await mermaidToPng(c.code);
+        mermaidCache.set(c.code, png);
+        if (mermaidCache.size > 50) mermaidCache.delete(mermaidCache.keys().next().value);
+      }
+      node = document.createElement('img');
+      node.src = png.url;
+      node.dataset.mermaid = '1';
+      node.style.cssText = `width:${png.w}px;max-width:100%;height:auto;display:block;margin:16px auto;border-radius:8px;`;
+    } catch (e) {
+      node = document.createElement('div');
+      node.style.cssText = 'margin:16px 0;padding:10px 14px;border:1px dashed #f53f3f;border-radius:6px;'
+        + 'background:#fff2f0;color:#c0341d;font-size:13px;white-space:pre-wrap;font-family:Menlo,Consolas,monospace;';
+      node.textContent = 'Mermaid 语法错误：' + ((e && (e.message || e.str)) || e) + '\n\n' + c.code;
+    }
+    c.ph.replaceWith(node);
+  }
+}
+
+// 兜底：个别图表类型即使关了 htmlLabels 仍会用 foreignObject，换成居中的 <text>
+function stripForeignObjects(svg) {
+  svg.querySelectorAll('foreignObject').forEach(fo => {
+    const x = parseFloat(fo.getAttribute('x')) || 0, y = parseFloat(fo.getAttribute('y')) || 0;
+    const w = parseFloat(fo.getAttribute('width')) || 0, h = parseFloat(fo.getAttribute('height')) || 0;
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    t.setAttribute('x', x + w / 2); t.setAttribute('y', y + h / 2);
+    t.setAttribute('text-anchor', 'middle'); t.setAttribute('dominant-baseline', 'central');
+    t.setAttribute('font-size', '14'); t.setAttribute('fill', '#333');
+    t.textContent = fo.textContent.replace(/\s+/g, ' ').trim();
+    fo.replaceWith(t);
+  });
+}
+
+function loadImage(url) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im); im.onerror = rej; im.src = url;
+  });
+}
+
+// mermaid 源码 → 白底圆角 PNG（dataURL）
+async function mermaidToPng(code) {
+  const id = 'mmd-' + (++mermaidId);
+  let svgStr;
+  try {
+    ({ svg: svgStr } = await mermaid.render(id, code));
+  } finally {
+    // 语法错误时 mermaid 会在 body 里留下临时节点
+    document.getElementById('d' + id)?.remove();
+    document.getElementById(id)?.remove();
+  }
+  const box = document.createElement('div');
+  box.innerHTML = svgStr;
+  const svg = box.querySelector('svg');
+  if (!svg) throw new Error('未生成 SVG');
+  stripForeignObjects(svg);
+
+  const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+  let w = vb[2], h = vb[3];
+  if (!(w > 0 && h > 0)) {
+    w = parseFloat(svg.getAttribute('width')) || 600;
+    h = parseFloat(svg.getAttribute('height')) || 400;
+  }
+  svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+  svg.setAttribute('width', w); svg.setAttribute('height', h);
+  svg.style.maxWidth = '';
+
+  const str = new XMLSerializer().serializeToString(svg);
+  const im = await loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str));
+
+  const pad = 16, W = w + pad * 2, H = h + pad * 2;
+  const scale = Math.max(1, Math.min(3, 4000 / Math.max(W, H)));
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(W * scale); cv.height = Math.ceil(H * scale);
+  const ctx = cv.getContext('2d'); ctx.scale(scale, scale);
+  ctx.fillStyle = '#fff'; roundRect(ctx, 0, 0, W, H, 8); ctx.fill();
+  ctx.drawImage(im, pad, pad, w, h);
+  return { url: cv.toDataURL('image/png'), w: Math.round(W), h: Math.round(H) };
 }
 
 // —— 公式占位符 ——
@@ -502,16 +625,18 @@ function renderCodeImage(pre, frameKey) {
 }
 
 function exportImages() {
-  const pres = source.querySelectorAll('pre');
+  const items = source.querySelectorAll('pre, img[data-mermaid]');
   const shots = $('#shots'); shots.innerHTML = '';
-  if (!pres.length) { flash('没有代码块'); return; }
+  if (!items.length) { flash('没有代码块/图表'); return; }
   const frameKey = $('#frame').value;
-  pres.forEach((pre, i) => {
-    const cv = renderCodeImage(pre, frameKey);
-    const url = cv.toDataURL('image/png');
-    const name = `code-${i + 1}.png`;
+  let nCode = 0, nChart = 0;
+  items.forEach(el => {
+    const isChart = el.tagName === 'IMG';
+    const url = isChart ? el.src : renderCodeImage(el, frameKey).toDataURL('image/png');
+    const i = isChart ? ++nChart : ++nCode;
+    const name = isChart ? `chart-${i}.png` : `code-${i}.png`;
     const item = document.createElement('div'); item.className = 'shot';
-    item.innerHTML = `<div class="bar"><b>代码图片 ${i + 1}</b>`
+    item.innerHTML = `<div class="bar"><b>${isChart ? '图表' : '代码'}图片 ${i}</b>`
       + `<a download="${name}" href="${url}"><button>下载 ${name}</button></a></div>`;
     const img = document.createElement('img'); img.src = url; item.appendChild(img);
     item.dataset.name = name; item.dataset.url = url;
@@ -581,6 +706,24 @@ S & \\lvert S\\rvert\\le 1\\\\
 \\operatorname{qsort}(S_{<p}) \\,\\Vert\\, \\langle p\\rangle \\,\\Vert\\, \\operatorname{qsort}(S_{\\ge p}) & \\text{否则}
 \\end{cases}
 $$
+
+## Mermaid 图表
+
+\`\`\`mermaid
+flowchart LR
+    A[读取数据] --> B{数据干净?}
+    B -- 是 --> C[训练模型]
+    B -- 否 --> D[清洗数据] --> B
+    C --> E[评估 & 部署]
+\`\`\`
+
+\`\`\`mermaid
+sequenceDiagram
+    用户->>服务器: 请求预测
+    服务器->>模型: forward(x)
+    模型-->>服务器: y_hat
+    服务器-->>用户: 返回结果
+\`\`\`
 
 > 提示：手机端长代码行会横向滚动，缩进不会被破坏。
 
